@@ -50,6 +50,61 @@
     play(b.getAttribute("data-audio") || b.getAttribute("data-play"), b);
   });
 
+  /* ---------- نطق الحرف/الكلمة بالدوسة (ملف لو موجود، وإلا صوت المتصفح) ---------- */
+  var voicesReady = false;
+  function loadVoices() { voicesReady = true; }
+
+  function speak(text, lang) {
+    if (!text) return;
+    var synth = window.speechSynthesis;
+    if (!synth || typeof window.SpeechSynthesisUtterance !== "function") return;
+    try {
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = lang || "ar-EG";
+      u.rate = 0.85;
+      u.pitch = 1.05;
+      u.volume = 1;
+      var want = String(u.lang).toLowerCase().replace("_", "-");
+      var base = want.split("-")[0];
+      var list = synth.getVoices ? synth.getVoices() : [];
+      var v = null;
+      for (var i = 0; i < list.length; i++) {
+        var vl = String(list[i].lang || "").toLowerCase().replace("_", "-");
+        if (vl === want) { v = list[i]; break; }
+      }
+      if (!v) {
+        for (var j = 0; j < list.length; j++) {
+          var vb = String(list[j].lang || "").toLowerCase();
+          if (vb.indexOf(base) === 0) { v = list[j]; break; }
+        }
+      }
+      if (v) u.voice = v;
+      synth.speak(u);
+    } catch (err) {}
+  }
+
+  if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+  }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-say]");
+    if (!el) return;
+    if (el.hasAttribute("data-audio")) return; /* الملف بيتشغّل من الهاندلر اللي فوق */
+    speak(el.getAttribute("data-say"), el.getAttribute("data-lang"));
+  });
+
+  /* لوحة المفاتيح: نفس الدوسة */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var el = e.target.closest ? e.target.closest("[data-say], [data-audio]") : null;
+    if (!el) return;
+    e.preventDefault();
+    if (el.hasAttribute("data-audio")) { play(el.getAttribute("data-audio"), el); return; }
+    speak(el.getAttribute("data-say"), el.getAttribute("data-lang"));
+  });
+
   /* ---------- تقدّم الطفل (محفوظ في المتصفح) ---------- */
   var KEY = "bondoq:opened";
 
@@ -111,9 +166,13 @@
   }
 
   /* ---------- الأسئلة ---------- */
-  var quiz = document.querySelector("[data-quiz]");
-  if (!quiz) return;
+  var quizzes = document.querySelectorAll("[data-quiz]");
+  if (!quizzes.length) return;
 
+  var praise = ["برافو! ★", "إجابة صح ✓", "تمام أوي! ★", "شاطر! ✓"];
+  var gentle = ["قريب… جرّب تاني", "مش هي بالظبط، بصّ كويس وجرّب", "خد وقتك وجرّب تاني"];
+
+  quizzes.forEach(function (quiz) {
   var qs = quiz.querySelectorAll(".q");
   var scoreEl = quiz.querySelector("[data-score]");
   var doneEl = quiz.querySelector("[data-done]");
@@ -125,8 +184,6 @@
   }
   setScore();
 
-  var praise = ["برافو! ★", "إجابة صح ✓", "تمام أوي! ★", "شاطر! ✓"];
-  var gentle = ["قريب… جرّب تاني", "مش هي بالظبط، بصّ كويس وجرّب", "خد وقتك وجرّب تاني"];
 
   qs.forEach(function (q) {
     var opts = q.querySelectorAll(".opt");
@@ -182,6 +239,7 @@
         }
       });
     });
+  });
   });
 })();
 
